@@ -5,6 +5,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 import ru.mephi.ozerov.learningplatform.repository.CategoryRepository;
@@ -39,7 +40,9 @@ public class IntegrationTestConfiguration {
     TestDataFactory testDataFactory(UserRepository userRepository,
                                     CategoryRepository categoryRepository,
                                     CourseRepository courseRepository,
-                                    EnrollmentRepository enrollmentRepository) {
-        return new TestDataFactory(userRepository, categoryRepository, courseRepository, enrollmentRepository);
+                                    EnrollmentRepository enrollmentRepository,
+                                    PasswordEncoder passwordEncoder) {
+        return new TestDataFactory(userRepository, categoryRepository, courseRepository, enrollmentRepository,
+                passwordEncoder);
     }
 }

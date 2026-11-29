@@ -12,6 +12,8 @@
 | БД | PostgreSQL 17 |
 | Сборка | Maven Wrapper (`./mvnw`) |
 | API-документация | springdoc OpenAPI (Swagger UI) |
+| Безопасность | Spring Security, JWT (HMAC-SHA256), BCrypt |
+| Почта | Spring Mail (SMTP), по умолчанию выключена |
 | Тесты | `@SpringBootTest` + Testcontainers |
 
 ## Быстрый старт
@@ -31,6 +33,12 @@ docker compose up -d
 | `DB_PASSWORD` | `learning` |
 | `DDL_AUTO` | `update` (схема создаётся/обновляется из сущностей) |
 | `DEMO_DATA_ENABLED` | `true` (демо-данные при старте) |
+| `JWT_SECRET` | длинный секрет подписи токена (не короче 32 байт) |
+| `JWT_EXPIRATION_HOURS` | `12` |
+| `MAIL_ENABLED` | `false` — письма пишутся в лог, SMTP не вызывается |
+| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` | SMTP, если почта включена |
+| `MAIL_FROM` | адрес отправителя |
+| `BOOTSTRAP_ADMIN_EMAIL` / `BOOTSTRAP_ADMIN_PASSWORD` | администратор, если такого email ещё нет |
 
 ### 2. Запуск приложения
 
@@ -43,6 +51,16 @@ docker compose up -d
 - OpenAPI JSON: http://localhost:8080/v3/api-docs  
 
 При первом запуске Hibernate создаст таблицы, а `DemoDataLoader` заполнит демо-курс «Основы Hibernate» (преподаватель, студенты, модули, задания, тест).
+
+Пароль всех демо-пользователей: `password`.
+
+| Роль | Email |
+|------|--------|
+| Преподаватель | `ivan.petrov@mephi.ru`, `maria.smirnova@mephi.ru` |
+| Студент | `alice@student.mephi.ru`, `boris@student.mephi.ru`, `vera@student.mephi.ru` |
+| Администратор | `admin@mephi.ru` |
+
+Если база уже была создана до появления поля `password_hash`, пересоздайте том: `docker compose down -v`.
 
 ### 3. Тесты
 
@@ -58,15 +76,17 @@ docker compose up -d
 
 ```
 ru.mephi.ozerov.learningplatform
-├── entity/          # JPA-сущности (18 @Entity)
+├── entity/          # JPA-сущности (17 @Entity)
 ├── repository/      # Spring Data JPA
 ├── service/         # бизнес-логика (@Transactional)
+├── security/        # JWT-фильтр и проверки ролей
+├── mail/            # письма после фиксации транзакции
 ├── dto/             # запросы/ответы REST
 ├── web/             # @RestController + GlobalExceptionHandler
-├── event/           # доменные события → уведомления
-├── exception/       # NotFound / Conflict / BusinessRule
-├── demo/            # демо-данные при старте
-└── config/          # OpenAPI
+├── event/           # доменные события → уведомления и письма
+├── exception/       # NotFound / Conflict / BusinessRule / 401 / 403
+├── demo/            # демо-данные и начальный администратор
+└── config/          # OpenAPI, JWT, почта
 ```
 
 Многослойная схема: **Controller → Service → Repository → PostgreSQL**.  
@@ -74,7 +94,7 @@ ru.mephi.ozerov.learningplatform
 
 ---
 
-## Модель данных (18 сущностей)
+## Модель данных (17 сущностей)
 
 | Сущность | Назначение | Ключевые связи |
 |----------|------------|----------------|
@@ -135,7 +155,8 @@ ru.mephi.ozerov.learningplatform
 
 | Префикс | Назначение |
 |---------|------------|
-| `/api/users` | CRUD пользователей, профиль, enrollments, submissions, performance, notifications |
+| `/api/auth` | Регистрация студента, вход, текущий пользователь |
+| `/api/users` | CRUD пользователей (создание — только админ), профиль, работы, успеваемость |
 | `/api/courses` | CRUD курсов, модули, enroll, students, reviews, leaderboard |
 | `/api/modules`, `/api/lessons` | Контент и задания |
 | `/api/assignments`, `/api/submissions` | Сдача и оценка ДЗ |
@@ -143,18 +164,20 @@ ru.mephi.ozerov.learningplatform
 | `/api/categories`, `/api/tags` | Каталог |
 | `/api/enrollments`, `/api/reviews`, `/api/notifications` | Статусы, отзывы, уведомления |
 
-Коды ошибок: `404` (не найдено), `409` (конфликт), `400` (валидация / бизнес-правило) — через `GlobalExceptionHandler`.
+Коды ошибок: `401` (нет токена или он неверен), `403` (роль или владелец не подходят), `404`, `409`, `400` — через `GlobalExceptionHandler` в формате `application/problem+json`.
 
-### Пример: запись на курс
+Почти все методы требуют заголовок `Authorization: Bearer <token>`. Исключения: `POST /api/auth/login`, `POST /api/auth/register`, Swagger.
+
+### Пример: вход и запись на курс
 
 ```bash
-# создать студента (если нет демо-данных)
-curl -s -X POST http://localhost:8080/api/users \
+TOKEN=$(curl -s -X POST http://localhost:8080/api/auth/login \
   -H 'Content-Type: application/json' \
-  -d '{"name":"Иван","email":"ivan@example.com","role":"STUDENT"}'
+  -d '{"email":"alice@student.mephi.ru","password":"password"}' | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')
 
-# записать на курс id=1
-curl -s -X POST 'http://localhost:8080/api/courses/1/enroll?user=2'
+# id пользователя Алисы смотрите в ответе логина; курс «Основы Hibernate» обычно id=1
+curl -s -X POST 'http://localhost:8080/api/courses/1/enroll?user=3' \
+  -H "Authorization: Bearer $TOKEN"
 ```
 
 ---
@@ -186,12 +209,51 @@ curl -s -X POST 'http://localhost:8080/api/courses/1/enroll?user=2'
 | `QuizWorkflowIntegrationTest` | Тест → ответы → балл |
 | `ReviewAndAnalyticsIntegrationTest` | Отзывы, рейтинг, успеваемость |
 | `LazyLoadingIntegrationTest` | LazyInitializationException и способы обхода |
+| `SecurityIntegrationTest` | JWT, 401/403, роли студента и преподавателя |
+| `EmailNotificationIntegrationTest` | Письма о новом задании и об оценке |
+| `SmtpEmailSenderTest` | Реальная доставка на SMTP (GreenMail) и устойчивость к сбою почты |
 
 ---
 
 ## Конфигурация без хардкода
 
-Все чувствительные параметры — только в `src/main/resources/application.yml` или через переменные окружения (`DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `DDL_AUTO`, `DEMO_DATA_ENABLED`). В Java-коде паролей и URL нет.
+Все чувствительные параметры — только в `src/main/resources/application.yml` или через переменные окружения (`DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`, `MAIL_PASSWORD`, `DDL_AUTO`, `DEMO_DATA_ENABLED`). В Java-коде паролей и URL нет. Пароли пользователей хранятся как BCrypt-хеш и не возвращаются в JSON.
+
+---
+
+## Дополнительные задания
+
+### REST API
+
+Реализован полный JSON API поверх сервисного слоя: курсы, модули, уроки, запись, задания, тесты, отзывы, каталог. Описание каждого метода — в Swagger UI (`/swagger-ui.html`), кнопка Authorize принимает JWT.
+
+### Аутентификация и авторизация
+
+Spring Security без сессий. Клиент получает JWT через `POST /api/auth/login` или регистрируется как студент через `POST /api/auth/register`. Пароль проверяется BCrypt. Фильтр читает `Authorization: Bearer` и заново загружает пользователя из базы, поэтому смена роли применяется сразу, не дожидаясь истечения токена.
+
+| Кто | Что может |
+|-----|-----------|
+| Гость | Войти, зарегистрироваться, открыть Swagger |
+| Студент | Смотреть курсы и материалы, записываться только собой, сдавать свои работы, проходить свои тесты, оставлять свой отзыв, видеть свою успеваемость. Правильные ответы теста скрыты |
+| Преподаватель | Создавать курсы только от своего имени, вести модули, уроки, задания и тесты своих курсов, смотреть решения и ставить оценки, видеть успеваемость и статистику. Чужой курс изменить нельзя |
+| Администратор | Пользователи и роли, удаление категорий и тегов, любые курсы, смена преподавателя курса |
+
+Внутренние уведомления (лента `GET /api/users/{id}/notifications`) по-прежнему создаются на запись, новое задание, сдачу и оценку.
+
+### Почта
+
+После фиксации транзакции студентам уходит письмо:
+
+- всем с активной записью на курс — когда преподаватель создал задание;
+- автору решения — когда работа оценена.
+
+Включение: `MAIL_ENABLED=true` и параметры SMTP (`MAIL_HOST`, `MAIL_PORT`, при необходимости `MAIL_USERNAME` / `MAIL_PASSWORD`). Пока почта выключена, текст письма пишется в лог и учебная операция не зависит от SMTP. Ошибка доставки тоже не откатывает оценку или задание: письмо уходит уже после commit. Для локального SMTP без регистрации подойдёт [Mailpit](https://github.com/axllent/mailpit) или любой сервер на порту 1025.
+
+### Аналитика
+
+- `GET /api/users/{id}/performance` — успеваемость студента по всем его курсам (задания и тесты).
+- `GET /api/courses/{id}/leaderboard` — рейтинг студентов курса.
+- `GET /api/quizzes/{id}/statistics` — средний балл, доля сдавших и сложность вопросов. Студенту эта статистика и чужие результаты теста недоступны.
 
 ---
 

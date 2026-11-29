@@ -11,5 +11,6 @@ public record CreateUserRequest(
         @NotBlank @Size(max = 100) String name,
         @NotBlank @Email @Size(max = 150) String email,
         @NotNull Role role,
+        @NotBlank @Size(min = 8, max = 72, message = "Пароль должен быть от 8 до 72 символов") String password,
         @Valid ProfileRequest profile) {
 }

@@ -2,6 +2,7 @@ package ru.mephi.ozerov.learningplatform.support;
 
 import java.time.LocalDateTime;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import ru.mephi.ozerov.learningplatform.entity.Assignment;
 import ru.mephi.ozerov.learningplatform.entity.Category;
 import ru.mephi.ozerov.learningplatform.entity.Course;
@@ -24,15 +25,18 @@ public class TestDataFactory {
     private final CategoryRepository categoryRepository;
     private final CourseRepository courseRepository;
     private final EnrollmentRepository enrollmentRepository;
+    private final PasswordEncoder passwordEncoder;
 
     public TestDataFactory(UserRepository userRepository,
                            CategoryRepository categoryRepository,
                            CourseRepository courseRepository,
-                           EnrollmentRepository enrollmentRepository) {
+                           EnrollmentRepository enrollmentRepository,
+                           PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
         this.categoryRepository = categoryRepository;
         this.courseRepository = courseRepository;
         this.enrollmentRepository = enrollmentRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
     public User teacher() {
@@ -45,7 +49,9 @@ public class TestDataFactory {
 
     public User user(String namePrefix, Role role) {
         int n = sequence.incrementAndGet();
-        return userRepository.save(new User(namePrefix + " " + n, "user" + n + "@test.local", role));
+        User user = new User(namePrefix + " " + n, "user" + n + "@test.local", role);
+        user.setPasswordHash(passwordEncoder.encode("password"));
+        return userRepository.save(user);
     }
 
     public Category category() {

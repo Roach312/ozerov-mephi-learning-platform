@@ -7,6 +7,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ru.mephi.ozerov.learningplatform.dto.user.CreateUserRequest;
@@ -31,6 +32,7 @@ public class UserService {
     private final UserRepository userRepository;
     private final ProfileRepository profileRepository;
     private final CourseRepository courseRepository;
+    private final PasswordEncoder passwordEncoder;
 
     @Transactional
     public UserResponse create(CreateUserRequest request) {
@@ -38,7 +40,9 @@ public class UserService {
         if (userRepository.existsByEmailIgnoreCase(email)) {
             throw new ConflictException("Пользователь с email %s уже существует".formatted(email));
         }
-        User user = userRepository.save(new User(request.name().trim(), email, request.role()));
+        User user = new User(request.name().trim(), email, request.role());
+        user.setPasswordHash(passwordEncoder.encode(request.password()));
+        userRepository.save(user);
         Profile profile = request.profile() == null ? null : saveProfile(new Profile(user), request.profile());
         log.info("User created: id={}, role={}", user.getId(), user.getRole());
         return UserResponse.from(user, profile);

@@ -160,7 +160,7 @@ public class DemoDataLoader {
     }
 
     private Long user(String name, String email, Role role, ProfileRequest profile) {
-        return userService.create(new CreateUserRequest(name, email, role, profile)).id();
+        return userService.create(new CreateUserRequest(name, email, role, "password", profile)).id();
     }
 
     private static AnswerOptionRequest right(String text) {

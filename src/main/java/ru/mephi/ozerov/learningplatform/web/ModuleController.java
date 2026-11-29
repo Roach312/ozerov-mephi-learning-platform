@@ -22,6 +22,7 @@ import ru.mephi.ozerov.learningplatform.dto.content.ModuleResponse;
 import ru.mephi.ozerov.learningplatform.dto.content.UpdateModuleRequest;
 import ru.mephi.ozerov.learningplatform.dto.quiz.CreateQuizRequest;
 import ru.mephi.ozerov.learningplatform.dto.quiz.QuizResponse;
+import ru.mephi.ozerov.learningplatform.security.AccessGuard;
 import ru.mephi.ozerov.learningplatform.service.LessonService;
 import ru.mephi.ozerov.learningplatform.service.ModuleService;
 import ru.mephi.ozerov.learningplatform.service.QuizService;
@@ -35,6 +36,7 @@ public class ModuleController {
     private final ModuleService moduleService;
     private final LessonService lessonService;
     private final QuizService quizService;
+    private final AccessGuard access;
 
     @Operation(summary = "Модуль с уроками")
     @GetMapping("/{id}")
@@ -45,12 +47,14 @@ public class ModuleController {
     @Operation(summary = "Обновить модуль")
     @PutMapping("/{id}")
     public ModuleResponse update(@PathVariable Long id, @Valid @RequestBody UpdateModuleRequest request) {
+        access.requireModuleTeacher(id);
         return moduleService.update(id, request);
     }
 
     @Operation(summary = "Удалить модуль вместе с уроками, заданиями и тестом")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
+        access.requireModuleTeacher(id);
         moduleService.delete(id);
         return ResponseEntity.noContent().build();
     }
@@ -64,6 +68,7 @@ public class ModuleController {
     @Operation(summary = "Добавить урок в модуль")
     @PostMapping("/{id}/lessons")
     public ResponseEntity<LessonResponse> addLesson(@PathVariable Long id, @Valid @RequestBody LessonRequest request) {
+        access.requireModuleTeacher(id);
         LessonResponse lesson = lessonService.addLesson(id, request);
         return ResponseEntity.created(URI.create("/api/lessons/" + lesson.id())).body(lesson);
     }
@@ -71,12 +76,14 @@ public class ModuleController {
     @Operation(summary = "Тест модуля (includeAnswers=true — с правильными ответами, для преподавателя)")
     @GetMapping("/{id}/quiz")
     public QuizResponse quiz(@PathVariable Long id, @RequestParam(defaultValue = "false") boolean includeAnswers) {
-        return quizService.getByModule(id, includeAnswers);
+        boolean showAnswers = includeAnswers && access.revealAnswersForModule(id);
+        return quizService.getByModule(id, showAnswers);
     }
 
     @Operation(summary = "Создать тест модуля с вопросами и вариантами ответов")
     @PostMapping("/{id}/quiz")
     public ResponseEntity<QuizResponse> createQuiz(@PathVariable Long id, @Valid @RequestBody CreateQuizRequest request) {
+        access.requireModuleTeacher(id);
         QuizResponse quiz = quizService.create(id, request);
         return ResponseEntity.created(URI.create("/api/quizzes/" + quiz.id())).body(quiz);
     }

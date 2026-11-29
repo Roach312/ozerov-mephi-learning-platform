@@ -130,10 +130,15 @@ class SchemaIntegrationTest extends AbstractIntegrationTest {
     @Test
     @DisplayName("уникальный email не даёт создать двух пользователей с одинаковой почтой")
     void rejectsDuplicateEmail() {
-        jdbc.update("insert into users (name, email, role, created_at) values ('A', 'same@test.local', 'STUDENT', now())");
+        jdbc.update("""
+                insert into users (name, email, role, password_hash, created_at)
+                values ('A', 'same@test.local', 'STUDENT', 'hash', now())
+                """);
 
-        assertThatThrownBy(() -> jdbc.update(
-                "insert into users (name, email, role, created_at) values ('B', 'same@test.local', 'STUDENT', now())"))
+        assertThatThrownBy(() -> jdbc.update("""
+                insert into users (name, email, role, password_hash, created_at)
+                values ('B', 'same@test.local', 'STUDENT', 'hash', now())
+                """))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 }

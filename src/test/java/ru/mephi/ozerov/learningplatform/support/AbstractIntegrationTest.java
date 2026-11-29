@@ -7,6 +7,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.support.TransactionTemplate;
+import ru.mephi.ozerov.learningplatform.mail.EmailNotifier;
 
 /**
  * Общая база интеграционных тестов. Все наследники используют один Spring-контекст
@@ -30,8 +31,12 @@ public abstract class AbstractIntegrationTest {
     @Autowired
     protected TransactionTemplate transactionTemplate;
 
+    @Autowired
+    protected EmailNotifier emailNotifier;
+
     @BeforeEach
     void cleanDatabase() {
         databaseCleaner.clean();
+        emailNotifier.clear();
     }
 }

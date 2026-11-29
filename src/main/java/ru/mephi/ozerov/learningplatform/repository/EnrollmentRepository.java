@@ -31,6 +31,9 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
     @Query("select e.student.id from Enrollment e where e.course.id = :courseId and e.status = :status")
     List<Long> findStudentIds(Long courseId, EnrollmentStatus status);
 
+    @Query("select e.student.email from Enrollment e where e.course.id = :courseId and e.status = :status")
+    List<String> findStudentEmails(Long courseId, EnrollmentStatus status);
+
     default Enrollment findRequired(Long id) {
         return findDetailedById(id).orElseThrow(() -> NotFoundException.of("запись на курс", id));
     }

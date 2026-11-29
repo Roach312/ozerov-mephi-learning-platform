@@ -19,6 +19,7 @@ import ru.mephi.ozerov.learningplatform.dto.assignment.AssignmentResponse;
 import ru.mephi.ozerov.learningplatform.dto.assignment.GradeSubmissionRequest;
 import ru.mephi.ozerov.learningplatform.dto.assignment.SubmissionResponse;
 import ru.mephi.ozerov.learningplatform.dto.assignment.SubmitAssignmentRequest;
+import ru.mephi.ozerov.learningplatform.security.AccessGuard;
 import ru.mephi.ozerov.learningplatform.service.AssignmentService;
 import ru.mephi.ozerov.learningplatform.service.SubmissionService;
 
@@ -29,6 +30,7 @@ public class AssignmentController {
 
     private final AssignmentService assignmentService;
     private final SubmissionService submissionService;
+    private final AccessGuard access;
 
     @Operation(summary = "Задание")
     @GetMapping("/api/assignments/{id}")
@@ -39,12 +41,14 @@ public class AssignmentController {
     @Operation(summary = "Обновить задание")
     @PutMapping("/api/assignments/{id}")
     public AssignmentResponse update(@PathVariable Long id, @Valid @RequestBody AssignmentRequest request) {
+        access.requireAssignmentTeacher(id);
         return assignmentService.update(id, request);
     }
 
     @Operation(summary = "Удалить задание (если по нему ещё нет решений)")
     @DeleteMapping("/api/assignments/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
+        access.requireAssignmentTeacher(id);
         assignmentService.delete(id);
         return ResponseEntity.noContent().build();
     }
@@ -53,6 +57,7 @@ public class AssignmentController {
     @PostMapping("/api/assignments/{id}/submit")
     public ResponseEntity<SubmissionResponse> submit(@PathVariable Long id,
                                                      @Valid @RequestBody SubmitAssignmentRequest request) {
+        access.requireSelfStudentOrAdmin(request.studentId());
         SubmissionResponse submission = submissionService.submit(id, request);
         return ResponseEntity.created(URI.create("/api/submissions/" + submission.id())).body(submission);
     }
@@ -60,18 +65,21 @@ public class AssignmentController {
     @Operation(summary = "Все решения по заданию — для проверки преподавателем")
     @GetMapping("/api/assignments/{id}/submissions")
     public List<SubmissionResponse> submissions(@PathVariable Long id) {
+        access.requireAssignmentTeacher(id);
         return submissionService.findByAssignment(id);
     }
 
     @Operation(summary = "Решение")
     @GetMapping("/api/submissions/{id}")
     public SubmissionResponse submission(@PathVariable Long id) {
+        access.requireCanReadSubmission(id);
         return submissionService.get(id);
     }
 
     @Operation(summary = "Выставить оценку и комментарий")
     @PutMapping("/api/submissions/{id}/grade")
     public SubmissionResponse grade(@PathVariable Long id, @Valid @RequestBody GradeSubmissionRequest request) {
+        access.requireCanGradeSubmission(id);
         return submissionService.grade(id, request);
     }
 }

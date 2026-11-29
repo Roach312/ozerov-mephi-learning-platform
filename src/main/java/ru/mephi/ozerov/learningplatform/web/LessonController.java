@@ -19,6 +19,7 @@ import ru.mephi.ozerov.learningplatform.dto.assignment.AssignmentRequest;
 import ru.mephi.ozerov.learningplatform.dto.assignment.AssignmentResponse;
 import ru.mephi.ozerov.learningplatform.dto.content.LessonRequest;
 import ru.mephi.ozerov.learningplatform.dto.content.LessonResponse;
+import ru.mephi.ozerov.learningplatform.security.AccessGuard;
 import ru.mephi.ozerov.learningplatform.service.AssignmentService;
 import ru.mephi.ozerov.learningplatform.service.LessonService;
 
@@ -30,6 +31,7 @@ public class LessonController {
 
     private final LessonService lessonService;
     private final AssignmentService assignmentService;
+    private final AccessGuard access;
 
     @Operation(summary = "Урок")
     @GetMapping("/{id}")
@@ -40,12 +42,14 @@ public class LessonController {
     @Operation(summary = "Обновить материалы урока")
     @PutMapping("/{id}")
     public LessonResponse update(@PathVariable Long id, @Valid @RequestBody LessonRequest request) {
+        access.requireLessonTeacher(id);
         return lessonService.update(id, request);
     }
 
     @Operation(summary = "Удалить урок вместе с заданиями")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
+        access.requireLessonTeacher(id);
         lessonService.delete(id);
         return ResponseEntity.noContent().build();
     }
@@ -60,6 +64,7 @@ public class LessonController {
     @PostMapping("/{id}/assignments")
     public ResponseEntity<AssignmentResponse> createAssignment(@PathVariable Long id,
                                                                @Valid @RequestBody AssignmentRequest request) {
+        access.requireLessonTeacher(id);
         AssignmentResponse assignment = assignmentService.create(id, request);
         return ResponseEntity.created(URI.create("/api/assignments/" + assignment.id())).body(assignment);
     }

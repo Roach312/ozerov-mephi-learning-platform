@@ -10,6 +10,17 @@ spring:
 app:
   demo-data:
     enabled: false
+  bootstrap-admin:
+    enabled: false
+  security:
+    bcrypt-strength: 4
+  jwt:
+    secret: test-secret-key-must-be-at-least-32-characters
+    expiration-hours: 12
+  mail:
+    enabled: false
+    capture: true
+    from: noreply@test.local
 
 logging:
   level:

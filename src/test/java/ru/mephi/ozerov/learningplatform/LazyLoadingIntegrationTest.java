@@ -212,7 +212,7 @@ class LazyLoadingIntegrationTest extends AbstractIntegrationTest {
         void usersWithProfilesWithoutNPlusOne() {
             for (int i = 0; i < 5; i++) {
                 userService.create(new CreateUserRequest("Студент " + i, "s" + i + "@test.local", Role.STUDENT,
-                        new ProfileRequest("bio " + i, null, null, "Москва")));
+                        "password", new ProfileRequest("bio " + i, null, null, "Москва")));
             }
 
             QueryCounter.Counted<List<UserResponse>> counted = queryCounter.count(() -> userService.findAll(null));

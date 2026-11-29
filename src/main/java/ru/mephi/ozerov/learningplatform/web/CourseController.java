@@ -32,6 +32,7 @@ import ru.mephi.ozerov.learningplatform.dto.enrollment.EnrollmentResponse;
 import ru.mephi.ozerov.learningplatform.dto.quiz.QuizResultResponse;
 import ru.mephi.ozerov.learningplatform.dto.review.CreateReviewRequest;
 import ru.mephi.ozerov.learningplatform.dto.review.ReviewResponse;
+import ru.mephi.ozerov.learningplatform.security.AccessGuard;
 import ru.mephi.ozerov.learningplatform.service.AnalyticsService;
 import ru.mephi.ozerov.learningplatform.service.CourseService;
 import ru.mephi.ozerov.learningplatform.service.EnrollmentService;
@@ -51,10 +52,12 @@ public class CourseController {
     private final ReviewService reviewService;
     private final QuizAttemptService quizAttemptService;
     private final AnalyticsService analyticsService;
+    private final AccessGuard access;
 
     @Operation(summary = "Создать курс (можно сразу с модулями и уроками)")
     @PostMapping
     public ResponseEntity<CourseDetailsResponse> create(@Valid @RequestBody CreateCourseRequest request) {
+        access.requireCanCreateCourse(request.teacherId());
         CourseDetailsResponse course = courseService.create(request);
         return ResponseEntity.created(URI.create("/api/courses/" + course.id())).body(course);
     }
@@ -80,12 +83,15 @@ public class CourseController {
     @Operation(summary = "Обновить курс: описание, преподаватель, категория, теги")
     @PutMapping("/{id}")
     public CourseResponse update(@PathVariable Long id, @Valid @RequestBody UpdateCourseRequest request) {
+        access.requireCourseTeacher(id);
+        access.requireTeacherReassignment(request.teacherId());
         return courseService.update(id, request);
     }
 
     @Operation(summary = "Удалить курс вместе с контентом (запрещено, если есть активность студентов)")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
+        access.requireCourseTeacher(id);
         courseService.delete(id);
         return ResponseEntity.noContent().build();
     }
@@ -99,6 +105,7 @@ public class CourseController {
     @Operation(summary = "Добавить модуль в курс")
     @PostMapping("/{id}/modules")
     public ResponseEntity<ModuleResponse> addModule(@PathVariable Long id, @Valid @RequestBody CreateModuleRequest request) {
+        access.requireCourseTeacher(id);
         ModuleResponse module = moduleService.addModule(id, request);
         return ResponseEntity.created(URI.create("/api/modules/" + module.id())).body(module);
     }
@@ -106,6 +113,7 @@ public class CourseController {
     @Operation(summary = "Записать студента на курс")
     @PostMapping("/{id}/enroll")
     public ResponseEntity<EnrollmentResponse> enroll(@PathVariable Long id, @RequestParam("user") Long userId) {
+        access.requireCanManageEnrollment(userId);
         EnrollmentResponse enrollment = enrollmentService.enroll(id, userId);
         return ResponseEntity.created(URI.create("/api/enrollments/" + enrollment.id())).body(enrollment);
     }
@@ -113,6 +121,7 @@ public class CourseController {
     @Operation(summary = "Отписать студента от курса")
     @DeleteMapping("/{id}/enroll")
     public ResponseEntity<Void> unenroll(@PathVariable Long id, @RequestParam("user") Long userId) {
+        access.requireCanManageEnrollment(userId);
         enrollmentService.unenroll(id, userId);
         return ResponseEntity.noContent().build();
     }
@@ -120,6 +129,7 @@ public class CourseController {
     @Operation(summary = "Студенты, записанные на курс")
     @GetMapping("/{id}/students")
     public List<EnrollmentResponse> students(@PathVariable Long id) {
+        access.requireCourseTeacher(id);
         return enrollmentService.findStudentsOfCourse(id);
     }
 
@@ -132,6 +142,7 @@ public class CourseController {
     @Operation(summary = "Оставить отзыв (только записанный студент, один раз)")
     @PostMapping("/{id}/reviews")
     public ResponseEntity<ReviewResponse> addReview(@PathVariable Long id, @Valid @RequestBody CreateReviewRequest request) {
+        access.requireSelfStudentOrAdmin(request.studentId());
         ReviewResponse review = reviewService.create(id, request);
         return ResponseEntity.created(URI.create("/api/reviews/" + review.id())).body(review);
     }
@@ -139,6 +150,7 @@ public class CourseController {
     @Operation(summary = "Результаты всех тестов курса")
     @GetMapping("/{id}/quiz-results")
     public List<QuizResultResponse> quizResults(@PathVariable Long id) {
+        access.requireCourseTeacher(id);
         return quizAttemptService.findByCourse(id);
     }
 

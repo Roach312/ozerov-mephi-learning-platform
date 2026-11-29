@@ -19,6 +19,7 @@ import ru.mephi.ozerov.learningplatform.dto.catalog.CategoryRequest;
 import ru.mephi.ozerov.learningplatform.dto.catalog.CategoryResponse;
 import ru.mephi.ozerov.learningplatform.dto.catalog.TagRequest;
 import ru.mephi.ozerov.learningplatform.dto.catalog.TagResponse;
+import ru.mephi.ozerov.learningplatform.security.AccessGuard;
 import ru.mephi.ozerov.learningplatform.service.CategoryService;
 import ru.mephi.ozerov.learningplatform.service.TagService;
 
@@ -30,6 +31,7 @@ public class CatalogController {
 
     private final CategoryService categoryService;
     private final TagService tagService;
+    private final AccessGuard access;
 
     @Operation(summary = "Все категории")
     @GetMapping("/categories")
@@ -46,6 +48,7 @@ public class CatalogController {
     @Operation(summary = "Создать категорию")
     @PostMapping("/categories")
     public ResponseEntity<CategoryResponse> createCategory(@Valid @RequestBody CategoryRequest request) {
+        access.requireStaff();
         CategoryResponse category = categoryService.create(request);
         return ResponseEntity.created(URI.create("/api/categories/" + category.id())).body(category);
     }
@@ -53,12 +56,14 @@ public class CatalogController {
     @Operation(summary = "Переименовать категорию")
     @PutMapping("/categories/{id}")
     public CategoryResponse updateCategory(@PathVariable Long id, @Valid @RequestBody CategoryRequest request) {
+        access.requireStaff();
         return categoryService.update(id, request);
     }
 
     @Operation(summary = "Удалить категорию (только пустую)")
     @DeleteMapping("/categories/{id}")
     public ResponseEntity<Void> deleteCategory(@PathVariable Long id) {
+        access.requireAdmin();
         categoryService.delete(id);
         return ResponseEntity.noContent().build();
     }
@@ -72,6 +77,7 @@ public class CatalogController {
     @Operation(summary = "Создать тег")
     @PostMapping("/tags")
     public ResponseEntity<TagResponse> createTag(@Valid @RequestBody TagRequest request) {
+        access.requireStaff();
         TagResponse tag = tagService.create(request);
         return ResponseEntity.created(URI.create("/api/tags/" + tag.id())).body(tag);
     }
@@ -79,6 +85,7 @@ public class CatalogController {
     @Operation(summary = "Удалить тег (снимается со всех курсов)")
     @DeleteMapping("/tags/{id}")
     public ResponseEntity<Void> deleteTag(@PathVariable Long id) {
+        access.requireAdmin();
         tagService.delete(id);
         return ResponseEntity.noContent().build();
     }

@@ -18,11 +18,14 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 import ru.mephi.ozerov.learningplatform.exception.BusinessRuleException;
 import ru.mephi.ozerov.learningplatform.exception.ConflictException;
 import ru.mephi.ozerov.learningplatform.exception.DomainException;
+import ru.mephi.ozerov.learningplatform.exception.ForbiddenException;
 import ru.mephi.ozerov.learningplatform.exception.NotFoundException;
+import ru.mephi.ozerov.learningplatform.exception.UnauthorizedException;
 
 /**
  * Единый формат ошибок API — RFC 7807 (application/problem+json):
- * 404 — объект не найден, 400 — невалидный запрос или нарушение бизнес-правила,
+ * 401 — нет аутентификации, 403 — недостаточно прав, 404 — объект не найден,
+ * 400 — невалидный запрос или нарушение бизнес-правила,
  * 409 — конфликт с состоянием данных (дубликаты, удаление при наличии зависимостей).
  */
 @Slf4j
@@ -32,6 +35,16 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(NotFoundException.class)
     ProblemDetail handleNotFound(NotFoundException ex) {
         return problem(HttpStatus.NOT_FOUND, "Не найдено", ex);
+    }
+
+    @ExceptionHandler(UnauthorizedException.class)
+    ProblemDetail handleUnauthorized(UnauthorizedException ex) {
+        return problem(HttpStatus.UNAUTHORIZED, "Требуется аутентификация", ex);
+    }
+
+    @ExceptionHandler(ForbiddenException.class)
+    ProblemDetail handleForbidden(ForbiddenException ex) {
+        return problem(HttpStatus.FORBIDDEN, "Доступ запрещён", ex);
     }
 
     @ExceptionHandler(BusinessRuleException.class)

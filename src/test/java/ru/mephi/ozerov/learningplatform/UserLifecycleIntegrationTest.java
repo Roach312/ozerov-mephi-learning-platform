@@ -63,7 +63,7 @@ class UserLifecycleIntegrationTest extends AbstractIntegrationTest {
     @DisplayName("пользователь создаётся вместе с профилем; email нормализуется")
     void createUserWithProfile() {
         UserResponse created = userService.create(new CreateUserRequest("  Анна  ", " Anna@Example.COM ", Role.STUDENT,
-                new ProfileRequest("Люблю базы данных", null, "+7 900 000-00-00", "Москва")));
+                "password", new ProfileRequest("Люблю базы данных", null, "+7 900 000-00-00", "Москва")));
 
         UserResponse loaded = userService.get(created.id());
         assertThat(loaded.name()).isEqualTo("Анна");
@@ -75,17 +75,17 @@ class UserLifecycleIntegrationTest extends AbstractIntegrationTest {
     @Test
     @DisplayName("email уникален без учёта регистра — 409")
     void duplicateEmailIsRejected() {
-        userService.create(new CreateUserRequest("Анна", "anna@example.com", Role.STUDENT, null));
+        userService.create(new CreateUserRequest("Анна", "anna@example.com", Role.STUDENT, "password", null));
 
         assertThatThrownBy(() -> userService.create(
-                new CreateUserRequest("Другая Анна", "ANNA@example.com", Role.STUDENT, null)))
+                new CreateUserRequest("Другая Анна", "ANNA@example.com", Role.STUDENT, "password", null)))
                 .isInstanceOf(ConflictException.class);
     }
 
     @Test
     @DisplayName("профиль создаётся при первом обновлении и далее изменяется на месте")
     void updateProfileCreatesThenUpdates() {
-        Long id = userService.create(new CreateUserRequest("Борис", "boris@example.com", Role.STUDENT, null)).id();
+        Long id = userService.create(new CreateUserRequest("Борис", "boris@example.com", Role.STUDENT, "password", null)).id();
         assertThat(userService.get(id).profile()).isNull();
 
         userService.updateProfile(id, new ProfileRequest("bio", null, null, "Казань"));
@@ -125,7 +125,7 @@ class UserLifecycleIntegrationTest extends AbstractIntegrationTest {
         Long assignmentId = course.getModules().get(0).getLessons().get(0).getAssignments().get(0).getId();
         QuizResponse quiz = quizService.create(course.getModules().get(0).getId(), QuizFixtures.twoQuestionQuiz("Тест"));
         Long studentId = userService.create(new CreateUserRequest("Вера", "vera@example.com", Role.STUDENT,
-                new ProfileRequest("bio", null, null, null))).id();
+                "password", new ProfileRequest("bio", null, null, null))).id();
         enrollmentService.enroll(course.getId(), studentId);
         submissionService.submit(assignmentId, new SubmitAssignmentRequest(studentId, "Решение"));
         attemptService.takeQuiz(quiz.id(), new TakeQuizRequest(studentId, QuizFixtures.answers(quiz, true, true)));

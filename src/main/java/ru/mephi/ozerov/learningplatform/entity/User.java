@@ -42,6 +42,10 @@ public class User extends BaseEntity {
     @Column(nullable = false, length = 20)
     private Role role;
 
+    /** BCrypt-хеш. В ответы API не попадает: наружу уходит только {@code UserResponse}. */
+    @Column(nullable = false, length = 100)
+    private String passwordHash;
+
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
