@@ -1,0 +1,23 @@
+target/
+!.mvn/wrapper/maven-wrapper.jar
+
+### IntelliJ IDEA ###
+.idea/
+*.iws
+*.iml
+*.ipr
+out/
+
+### VS Code / Eclipse ###
+.vscode/
+.classpath
+.project
+.settings/
+.apt_generated
+.factorypath
+
+### OS ###
+.DS_Store
+
+### Logs ###
+*.log

@@ -1,0 +1,17 @@
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    properties:
+      hibernate:
+        # Нужна тестам, которые считают SQL-запросы (проверка отсутствия N+1).
+        generate_statistics: true
+
+app:
+  demo-data:
+    enabled: false
+
+logging:
+  level:
+    ru.mephi.ozerov.learningplatform: DEBUG
+    org.hibernate.engine.internal.StatisticalLoggingSessionEventListener: WARN
